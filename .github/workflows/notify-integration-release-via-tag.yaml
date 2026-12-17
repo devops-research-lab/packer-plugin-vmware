@@ -1,62 +1,47 @@
----
-# This workflow  notifies the HashiCorp integration-api that a release has occurred.
-
 name: Notify Integration Release (Tag)
-
 on:
-  push:
-    tags:
-      - '*.*.*'   # Proper releases
-
+  push: null
 jobs:
   strip-version:
     runs-on: ubuntu-latest
     outputs:
       packer-version: ${{ steps.strip.outputs.packer-version }}
     steps:
-      - name: Strip leading v from version tag
-        id: strip
-        env:
-          REF: ${{ github.ref_name }}
-        run: |
-          echo "packer-version=$(echo "$REF" | sed -E 's/v?([0-9]+\.[0-9]+\.[0-9]+)/\1/')" >> "$GITHUB_OUTPUT"
+    - name: Strip leading v from version tag
+      id: strip
+      env:
+        REF: ${{ github.ref_name }}
+      run: 'echo "packer-version=$(echo "$REF" | sed -E ''s/v?([0-9]+\.[0-9]+\.[0-9]+)/\1/'')" >> "$GITHUB_OUTPUT"
+
+        '
   notify-release:
     needs:
-      - strip-version
+    - strip-version
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.ref }}
-      # Ensure the documentation is up-to-date.
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: 'go.mod'
-      - shell: bash
-        run: make generate
-      - shell: bash
-        run: |
-          uncommitted="$(git status -s)"
-          if [[ -z "$uncommitted" ]]; then
-            echo "OK"
-          else
-            echo "Docs have been updated, but the compiled docs have not been committed."
-            echo "Run 'make generate', and commit the result to resolve this error."
-            echo "Generated but uncommitted files:"
-            echo "$uncommitted"
-            exit 1
-          fi
-      # Perform the release.
-      - name: Checkout Repository (Integration Release Action)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: hashicorp/integration-release-action
-          path: ./integration-release-action
-      - name: Notify Release
-        uses: ./integration-release-action
-        with:
-          integration_identifier: "packer/vmware/vmware"
-          release_version: ${{ needs.strip-version.outputs.packer-version }}
-          release_sha: ${{ github.ref }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
+    - name: Checkout Repository
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        ref: ${{ github.ref }}
+    - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+      with:
+        go-version-file: go.mod
+    - shell: bash
+      run: make generate
+    - shell: bash
+      run: "uncommitted=\"$(git status -s)\"\nif [[ -z \"$uncommitted\" ]]; then\n  echo \"OK\"\nelse\n\
+        \  echo \"Docs have been updated, but the compiled docs have not been committed.\"\n  echo \"\
+        Run 'make generate', and commit the result to resolve this error.\"\n  echo \"Generated but uncommitted\
+        \ files:\"\n  echo \"$uncommitted\"\n  exit 1\nfi\n"
+    - name: Checkout Repository (Integration Release Action)
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        repository: hashicorp/integration-release-action
+        path: ./integration-release-action
+    - name: Notify Release
+      uses: ./integration-release-action
+      with:
+        integration_identifier: packer/vmware/vmware
+        release_version: ${{ needs.strip-version.outputs.packer-version }}
+        release_sha: ${{ github.ref }}
+        github_token: ${{ secrets.GITHUB_TOKEN }}
